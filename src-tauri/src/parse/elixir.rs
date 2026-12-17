@@ -374,6 +374,8 @@ struct CallCx<'a> {
 struct Frame {
     /// Ash: the resource a `define` or `rpc_action` here is about.
     resource: Option<String>,
+    /// Phoenix: the prefix a route's module here gets.
+    scope: Option<String>,
 }
 
 /// `Repo` → `MyApp.Repo`, `Billing.Invoice` → `MyApp.Billing.Invoice`, through
@@ -434,8 +436,8 @@ const NOT_DSL_ATTRS: &[&str] = &[
 /// it is, from the same place. Leaving both out read every change, check and
 /// related resource as having no callers at all.
 ///
-/// What only a framework knows — Ash's code interfaces — is asked of `ash` on
-/// the way down, through the `Frame`.
+/// What only a framework knows — Ash's code interfaces, Phoenix's scopes — is
+/// asked of `ash` and `phoenix` on the way down, through the `Frame`.
 fn dsl_walk(node: Node, path: &mut Vec<String>, frame: &Frame, cx: &mut CallCx) {
     match node.kind() {
         "call" if child_of_kind(node, "dot").is_some() => {
@@ -477,8 +479,10 @@ fn dsl_walk(node: Node, path: &mut Vec<String>, frame: &Frame, cx: &mut CallCx) 
             let atom = first.filter(|f| f.kind() == "atom").map(|f| text(f, cx.src).to_string());
             cx.interface.extend(super::ash::define(&name, node, cx.src, frame.resource.as_deref()));
             let rpc = super::ash::rpc_action(&name, node, cx.src, frame.resource.as_deref());
+            let scoped = super::phoenix::scope(&name, node, cx.src, frame.scope.as_deref());
             let inner = Frame {
                 resource: super::ash::resource_under(&name, node, cx.src, cx.table, cx.current, frame.resource.as_deref()),
+                scope: scoped.clone().or_else(|| frame.scope.clone()),
             };
             // What the entry is called where it is drawn: `create :plan`,
             // `resource FulfillmentLine`, `scope "/"`.
@@ -508,8 +512,9 @@ fn dsl_walk(node: Node, path: &mut Vec<String>, frame: &Frame, cx: &mut CallCx) 
                 c.at = Some(here.clone());
                 c.caller = cx.place.clone();
             }
+            // A scope's own alias is the prefix, not a module it names.
             let mut cursor = node.walk();
-            for child in node.named_children(&mut cursor) {
+            for child in node.named_children(&mut cursor).filter(|c| scoped.is_none() || c.kind() == "do_block") {
                 dsl_walk(child, path, &inner, cx);
             }
             if opened {
@@ -534,9 +539,11 @@ fn dsl_walk(node: Node, path: &mut Vec<String>, frame: &Frame, cx: &mut CallCx) 
         }
         "alias" => {
             let written = text(node, cx.src);
+            let module = super::phoenix::routed(frame.scope.as_deref(), written, cx.table)
+                .unwrap_or_else(|| resolve_alias(cx.table, written));
             cx.calls.push(Call {
                 caller: cx.place.clone(),
-                module: resolve_alias(cx.table, written),
+                module,
                 fun: String::new(),
                 arity: 0,
                 line: line_of(node),
@@ -1790,6 +1797,26 @@ end
                 "MyApp.Orders.belongs_to <- belongs_to :order@10",
             ]
         );
+    }
+
+    #[test]
+    fn a_route_in_a_scope_names_the_scoped_module() {
+        let o = parse(
+            "defmodule MyAppWeb.Router do\n\
+               scope \"/\", MyAppWeb do\n\
+                 get \"/\", PageController, :home\n\
+                 scope \"/admin\", Admin do\n\
+                   live \"/\", DashboardLive\n\
+                 end\n\
+               end\n\
+               scope \"/api\", alias: MyAppWeb.Api do\n\
+                 post \"/x\", XController, :create\n\
+               end\n\
+             end",
+        )
+        .unwrap();
+        let c: Vec<String> = o.modules[0].calls.iter().map(|c| c.module.clone()).collect();
+        assert_eq!(c, vec!["MyAppWeb.PageController", "MyAppWeb.Admin.DashboardLive", "MyAppWeb.Api.XController"]);
     }
 
     #[test]

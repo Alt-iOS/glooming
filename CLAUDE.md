@@ -1834,6 +1834,10 @@ AshTypescript's `rpc_action :post_journal, :post` is a call to `Journal`'s
 `:post` — written as the action is, with no arity — and so a caller of every
 code interface that runs `:post`: the frontend reaching what no Elixir calls.
 
+**Phoenix's router, in `parse/phoenix.rs`**: inside `scope "/", MyAppWeb do`
+(or `alias: MyAppWeb`), a route's `PageController` is `MyAppWeb.PageController`,
+nested scopes adding up — unless the file aliased it, which Elixir expands first.
+
 **In a gloom it is a ` ```query ` fence** — the question, never the answer — so a
 gloom is never out of date. `markdownit.ts` renders the fence as a `.gq` mount
 point carrying its source lines; DocPane mounts a `QueryCell` into each after

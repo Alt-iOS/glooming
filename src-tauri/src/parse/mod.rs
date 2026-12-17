@@ -6,6 +6,7 @@ mod ash;
 pub mod broadway;
 pub mod elixir;
 pub mod kinds;
+mod phoenix;
 
 use serde::{Deserialize, Serialize};
 
