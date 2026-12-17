@@ -564,15 +564,17 @@ fn open_place(node: Node, label: String, cx: &mut CallCx) {
     let range = Range::of(node);
     // The key rides in the reach block's comma-separated callers.
     cx.place = format!("{}@{}", label.replace(',', ";"), range.start);
-    cx.places.push(Place { label, key: cx.place.clone(), line: range.start, end: range.end });
+    let n = cx.places.iter().filter(|p| p.label == label).count();
+    let name = if n == 0 { label.clone() } else { format!("{label} {}", n + 1) };
+    cx.places.push(Place { label, name, key: cx.place.clone(), line: range.start, end: range.end, reaches: false });
 }
 
 /// The macros' references into the reach diagram's deps — the app's own
 /// modules only, since a resource names `Ash.Type.String` and every
 /// extension it uses, and drawn those bury it. A module named, not called, is
 /// drawn as the word that named it (`Settle · change`). Only the places that
-/// reach something are kept: forty attributes reaching nothing are a wall.
-fn dsl_deps(calls: &[Call], places: Vec<Place>, current: &str, deps: &mut Vec<Dep>) -> Vec<Place> {
+/// reach something are drawn: forty attributes reaching nothing are a wall.
+fn dsl_deps(calls: &[Call], mut places: Vec<Place>, current: &str, deps: &mut Vec<Dep>) -> Vec<Place> {
     let mut used = std::collections::HashSet::new();
     for c in calls.iter().filter(|c| c.at.is_some() && !c.caller.is_empty()) {
         if c.module == current || c.module.starts_with(':') || classify(&c.module, current) != DepKind::App {
@@ -599,7 +601,10 @@ fn dsl_deps(calls: &[Call], places: Vec<Place>, current: &str, deps: &mut Vec<De
         }
         used.insert(c.caller.clone());
     }
-    places.into_iter().filter(|p| used.contains(&p.key)).collect()
+    for p in &mut places {
+        p.reaches = used.contains(&p.key);
+    }
+    places
 }
 
 /// One clause: everything except its head. `def f(a), do: x` keeps its body in
@@ -1781,8 +1786,10 @@ end
         )
         .unwrap();
         let m = &o.modules[0];
-        let p: Vec<String> = m.places.iter().map(|p| format!("{} {}-{}", p.key, p.line, p.end)).collect();
+        let p: Vec<String> = m.places.iter().filter(|p| p.reaches).map(|p| format!("{} {}-{}", p.key, p.line, p.end)).collect();
         assert_eq!(p, vec!["create :plan@3 3-6", "belongs_to :order@10 10-10"]);
+        let all: Vec<&str> = m.places.iter().map(|p| p.name.as_str()).collect();
+        assert_eq!(all, vec!["create :plan", "read :list", "belongs_to :order", "belongs_to :driver"]);
         let d: Vec<String> = m
             .deps
             .iter()
@@ -1797,6 +1804,26 @@ end
                 "MyApp.Orders.belongs_to <- belongs_to :order@10",
             ]
         );
+    }
+
+    #[test]
+    fn entries_are_named_for_references_twins_numbered() {
+        let o = parse(
+            "defmodule MyApp.Route do\n\
+               policies do\n\
+                 policy action_type(:read) do\n\
+                   authorize_if always()\n\
+                 end\n\
+                 policy do\n\
+                 end\n\
+                 policy do\n\
+                 end\n\
+               end\n\
+             end",
+        )
+        .unwrap();
+        let n: Vec<String> = o.modules[0].places.iter().map(|p| format!("{} {}-{}", p.name, p.line, p.end)).collect();
+        assert_eq!(n, vec!["policy action_type(:read) 3-5", "policy 6-7", "policy 2 8-9"]);
     }
 
     #[test]

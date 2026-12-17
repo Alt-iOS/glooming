@@ -43,10 +43,14 @@ export interface Dep {
 /** One entry in a module body's macros, drawn in the reach beside the functions. */
 export interface Place {
   label: string;
+  /** What a reference writes after `#`: the label, ` 2` on a later twin. */
+  name: string;
   /** `create :plan@74` — what a dep's callers name. */
   key: string;
   line: number;
   end: number;
+  /** Names a module of the app outside this one: drawn in the reach. */
+  reaches: boolean;
 }
 
 export interface ModuleInfo {

@@ -490,6 +490,13 @@ a note is not navigating.
 | `` `MyApp.Billing.charge/2:3-6` `` | lines 3–6 of the function, counted from its first line |
 | `` `to_cents/1` `` | **not a reference** — plain inline code |
 | `` `Weather.Pipeline` `` | the module itself — a step that opens it and selects nothing |
+| `` `MyApp.Order#create :place` `` | an entry of the module's macros — an Ash action, a relationship, a `plug` — code no function holds |
+| `` `MyApp.Order#create :place:2-4` `` | lines 2–4 of that entry, counted from its first line |
+
+**An entry is named as its macro writes it**: the call and its first argument
+(`create :place`, `belongs_to :order`, `policy action_type(:read)`). Twins in one
+module (`policy`, `policy`) take ` 2`, ` 3` in source order — which is the one
+way such a reference can re-point silently, when a twin is added above it.
 
 **The text stores the full name; the chip shows the shortest unique one.**
 `moduleLabels` gives each module the shortest dot-suffix that names it uniquely in

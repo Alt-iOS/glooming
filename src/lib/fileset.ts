@@ -117,7 +117,7 @@ export function namedPaths(markdown: string, index: IndexedModule[], files: Read
   const want = new Set<string>();
   for (const [, inner] of markdown.matchAll(/`([^`\n]+)`/g)) {
     const text = inner.trim();
-    const m = /^([A-Z][A-Za-z0-9_]*(?:\.[A-Z][A-Za-z0-9_]*)*)(?:\.[a-z_][A-Za-z0-9_]*[!?]?(?:\/\d+)?(?::\d+(?:-\d+)?)?)?$/.exec(text);
+    const m = /^([A-Z][A-Za-z0-9_]*(?:\.[A-Z][A-Za-z0-9_]*)*)(?:\.[a-z_][A-Za-z0-9_]*[!?]?(?:\/\d+)?(?::\d+(?:-\d+)?)?|#.+)?$/.exec(text);
     if (!m) continue;
     const hits = matchModules(known, m[1]);
     if (hits.length !== 1) continue;
@@ -141,8 +141,8 @@ export interface VocabEntry {
   filename: string;
   line: number;
   visibility: "public" | "private";
-  /** The module itself, or a function in it. */
-  kind: "module" | "function";
+  /** The module itself, a function in it, or an entry of its macros. */
+  kind: "module" | "function" | "entry";
 }
 
 /**
@@ -184,6 +184,10 @@ export function vocabulary(
         line: fn.line,
         visibility: fn.visibility,
       });
+    }
+    // Then its macro entries — `create :plan` — the code no function holds.
+    for (const p of module.places ?? []) {
+      out.push({ ...base, kind: "entry", sig: `#${p.name}`, insert: `${module.name}#${p.name}`, line: p.line, visibility: "public" });
     }
   }
   return out;

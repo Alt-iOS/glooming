@@ -18,6 +18,11 @@
 //                                   first line — an edit elsewhere in the file
 //                                   cannot move it
 //   `Weather.Pipeline`              the module itself
+//   `MyApp.Order#create :place`     an entry of the module's macros — an Ash
+//                                   action, a relationship, a `plug` — code
+//                                   outside every function
+//   `MyApp.Order#create :place:2-4` lines 2–4 of it, counted from its first
+//                                   line, as a function's are
 //
 // **A reference always names its module.** A bare `to_cents/1` is ordinary
 // inline code. It used to resolve against the module the prose was "threading"
@@ -91,10 +96,12 @@ const LINES = "(?::(\\d+)(?:-(\\d+))?)?";
 const QUALIFIED = new RegExp(`^(${MOD})\\.(${NAME})(?:\\/(\\d+))?${LINES}$`);
 /** `Weather.Pipeline`. */
 const MODULE = new RegExp(`^${MOD}$`);
+/** `MyApp.Order#create :place`, lines optional — the name is everything between. */
+const ENTRY = new RegExp(`^(${MOD})#(.+?)${LINES}$`);
 
 /** Does this inline code even claim to be a reference? */
 export function looksLikeRef(text: string): boolean {
-  return QUALIFIED.test(text) || MODULE.test(text);
+  return QUALIFIED.test(text) || MODULE.test(text) || ENTRY.test(text);
 }
 
 interface FnLike {
@@ -205,6 +212,24 @@ export function refResolver(
         if (module === null) return null;
         if (typeof module !== "string") return module;
         return fnRef(module, name, arity, a, b);
+      }
+
+      const entry = ENTRY.exec(text);
+      if (entry) {
+        const [, written, name, a, b] = entry;
+        const module = moduleFor(written);
+        if (module === null) return null;
+        if (typeof module !== "string") return module;
+        const file = fileForModule(files, module);
+        const info = file ? moduleForName([file], module) : null;
+        if (!file || !info) return null;
+        const place = info.places?.find((p) => p.name === name);
+        if (!place) return "dangling";
+        const as = { line: place.line, endLine: place.end };
+        const spans = a ? linesIn([as], parseInt(a, 10), parseInt(b ?? a, 10)) : spansOf([as]);
+        if (!spans) return "dangling";
+        const lines = a ? `:${a}${b ? `-${b}` : ""}` : "";
+        return { sig: `#${name}`, path: file.path, filename: file.filename, label: `${label(module)}#${name}${lines}`, ...spans };
       }
 
       if (MODULE.test(text)) {

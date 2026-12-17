@@ -152,11 +152,14 @@ export function renderDeps(
       : deps;
 
   const locals = [
-    ...(module?.functions ?? []).map((f) => ({ key: `${f.name}/${f.arity}`, sig: displaySig(f), line: f.line, end: 0 })),
+    ...(module?.functions ?? []).map((f) => ({ key: `${f.name}/${f.arity}`, sig: displaySig(f), text: displaySig(f), line: f.line, end: 0 })),
     // An Ash resource's reach is written in its macros, not its functions: each
     // entry that names a module outside (`create :plan`) is a row of its own,
-    // selecting its whole span when clicked.
-    ...(module?.places ?? []).map((p) => ({ key: p.key, sig: p.label, line: p.line, end: p.end })),
+    // selecting its whole span when clicked — as `#create :plan`, the form a
+    // reference to it takes.
+    ...(module?.places ?? [])
+      .filter((p) => p.reaches)
+      .map((p) => ({ key: p.key, sig: `#${p.name}`, text: p.label, line: p.line, end: p.end })),
   ]
     .sort((a, b) => a.line - b.line)
     /**
@@ -307,7 +310,7 @@ export function renderDeps(
       // turned up that had them.
       `<g class="fn${f.pure ? " pure" : ""}${f.key === only ? " on" : ""}${narrowed ? " lit" : ""}" ${fi} data-fn="${esc(f.key)}" data-sig="${esc(f.sig)}" data-line="${f.line}"${f.end ? ` data-end="${f.end}"` : ""} role="button" tabindex="0">`,
       `<rect class="fn-hit" x="${BOX.x + 6}" y="${f.y - 13}" width="${BOX.w - 12}" height="26" rx="5"/>`,
-      `<text class="fn-name" x="${BOX.x + 18}" y="${f.y + 4}">${esc(f.sig)}</text>`,
+      `<text class="fn-name" x="${BOX.x + 18}" y="${f.y + 4}">${esc(f.text)}</text>`,
       `<text class="fn-line" x="${BOX.x + BOX.w - 18}" y="${f.y + 4}" text-anchor="end">${f.line}</text>`,
       `</g>`,
     );

@@ -127,9 +127,11 @@ pub struct ModuleInfo {
     pub functions: Vec<FnInfo>,
     /// What this module reaches outside itself.
     pub deps: Vec<Dep>,
-    /// The macro entries that reach outside the module — `create :plan`,
-    /// `belongs_to :order` — drawn in the reach beside the functions, since in
-    /// an Ash resource they are where nearly all of its reach is written.
+    /// The entries of the module body's macros — `create :plan`, `belongs_to
+    /// :order`, `plug Auth`. What a reference names when it points at code
+    /// outside every function, and, where they reach outside the module, rows of
+    /// the reach beside the functions: in an Ash resource that is where nearly
+    /// all of its reach is written.
     pub places: Vec<Place>,
     /// A behaviour this module implements that has a view of its own — the
     /// first of a family (`use Broadway`; GenServer, Oban, Phoenix next).
@@ -166,11 +168,16 @@ pub struct ModuleInfo {
 pub struct Place {
     /// `create :plan` — what is drawn.
     pub label: String,
-    /// `create :plan@74` — what a dep's `callers` name; two `policy` blocks
-    /// share a label.
+    /// What a reference writes after the module's `#`: the label, and where two
+    /// entries share one (`policy`, `policy`), ` 2`, ` 3` on the later ones in
+    /// source order.
+    pub name: String,
+    /// `create :plan@74` — what a dep's `callers` name.
     pub key: String,
     pub line: u32,
     pub end: u32,
+    /// Names a module of the app outside this one: drawn in the reach.
+    pub reaches: bool,
 }
 
 /// One code interface: `define` under a domain's `resource X do`, or under a

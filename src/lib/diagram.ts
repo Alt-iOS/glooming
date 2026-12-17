@@ -16,6 +16,8 @@
 //
 // Pure, so it is probed headlessly rather than clicked at.
 
+import type { Place } from "$lib/ipc";
+
 export type Tone = "read" | "pub" | "mark" | "at";
 
 /** The marks a node can carry — tokens the app already has. Not the accent (that
@@ -263,7 +265,7 @@ export function freshId(d: Diagram, prefix = "n"): string {
  * arity. Any module in the file may hold the lines, so each is asked.
  */
 export function selectionRef(
-  modules: { name: string; functions: (FnSpan & { name: string })[] }[],
+  modules: { name: string; functions: (FnSpan & { name: string })[]; places?: Place[] }[],
   sel: { sig: string; ranges: { start: number; end: number }[]; cursor: number | null },
 ): { ref: string; label: string } | { outside: string } | null {
   if (!modules.length) return null;
@@ -274,8 +276,25 @@ export function selectionRef(
       const r = linesRef(m, span.start, span.end);
       if (!("outside" in r)) return r;
     }
+    // Outside every function, the macros: the narrowest entry holding the
+    // lines, counted from its first line as a function's are.
+    for (const m of modules) {
+      const p = (m.places ?? [])
+        .filter((p) => span.start >= p.line && span.end <= p.end)
+        .sort((x, y) => x.end - x.line - (y.end - y.line))[0];
+      if (!p) continue;
+      const a = span.start - p.line + 1, b = span.end - p.line + 1;
+      const lines = a === b ? `:${a}` : `:${a}-${b}`;
+      return { ref: `${m.name}#${p.name}${lines}`, label: `${p.name}${lines}` };
+    }
     const n = span.start === span.end ? `Line ${span.start} is` : `Lines ${span.start}–${span.end} are`;
-    return { outside: `${n} outside any function` };
+    return { outside: `${n} outside any function or macro entry` };
+  }
+  // An entry, selected from the reach: `#create :plan`.
+  if (sel.sig.startsWith("#")) {
+    const name = sel.sig.slice(1);
+    const m = modules.find((x) => x.places?.some((p) => p.name === name));
+    return m ? { ref: `${m.name}#${name}`, label: name } : null;
   }
   if (!sel.ranges.length || !sel.sig.includes("/")) return null;
   const name = sel.sig.split("/")[0];
