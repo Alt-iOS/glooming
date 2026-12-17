@@ -467,7 +467,7 @@ fn what_a_flow_records_and_where_it_is_blind() {
     );
 }
 
-// ---- modules named in macros ----
+// ---- Ash: modules named in macros, and code interfaces ----
 
 #[test]
 fn a_module_named_in_a_macro_is_called_from_there() {
@@ -490,4 +490,27 @@ fn a_module_named_in_a_macro_is_called_from_there() {
     );
     // `belongs_to` one way is the data's shape, not a loop of calls.
     assert!(ask(&m, "MyApp |> cycles()").is_empty());
+}
+
+#[test]
+fn a_resource_is_called_through_its_code_interface() {
+    let (_d, m) = shop_with(&["shop_ash"]);
+    assert_eq!(
+        ask(&m, "MyApp.Ledger.Journal |> called_by()"),
+        sorted(&[
+            "MyApp.CloseDay.run/1 @my_app/close_day.ex:2",
+            "MyApp.Ledger [resources › resource] @my_app/ledger.ex:5",
+            "MyApp.Ledger [typescript_rpc › resource] @my_app/ledger.ex:11",
+            "MyApp.Ledger [typescript_rpc › resource › rpc_action :post_journal] @my_app/ledger.ex:12",
+        ])
+    );
+    // The frontend runs `:post` too — the same action the interface runs.
+    assert_eq!(
+        ask(&m, "MyApp.Ledger.settle! |> called_by()"),
+        sorted(&[
+            "MyApp.CloseDay.run/1 @my_app/close_day.ex:2",
+            "MyApp.Ledger [typescript_rpc › resource › rpc_action :post_journal] @my_app/ledger.ex:12",
+        ])
+    );
+    assert_eq!(ask(&m, "MyApp.Ledger |> functions()"), sorted(&["MyApp.Ledger.settle!/4", "MyApp.Ledger.settle/4"]));
 }

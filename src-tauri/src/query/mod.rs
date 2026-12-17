@@ -827,7 +827,17 @@ fn called_by(m: &ProjectModel, from: &Val, depth: u8) -> Vec<Item> {
                 for c in &module.calls {
                     let arity = m.canonical_arity(&c.module, &c.fun, c.arity);
                     let hit = refs.iter().any(|r| {
-                        c.module == r.module
+                        // A resource is called through its code interface: a
+                        // call to `Ledger.settle!` runs an action of `Journal`.
+                        let through = r.fun.is_none() && m.interfaces.get(&format!("{}.{}", c.module, c.fun)).is_some_and(|(res, _)| *res == r.module);
+                        // And a code interface is called by whatever else runs
+                        // its action: the frontend's `rpc_action`, for one.
+                        let same_action = r.fun.as_ref().and_then(|f| m.interfaces.get(&format!("{}.{f}", r.module)))
+                            .is_some_and(|(res, action)| c.module == *res && c.fun == *action);
+                        if same_action {
+                            return true;
+                        }
+                        (c.module == r.module || through)
                             && r.fun.as_ref().is_none_or(|fun| *fun == c.fun)
                             && r.arity.is_none_or(|a| a == arity)
                             // A module's own calls into itself are not its callers.

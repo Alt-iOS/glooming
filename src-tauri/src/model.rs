@@ -85,6 +85,10 @@ pub struct ProjectModel {
     pub by_module: HashMap<String, (usize, usize)>,
     /// Module name → its functions.
     pub fns: HashMap<String, Vec<FnLite>>,
+    /// `Module.fun` → the resource its code interface runs an action of, and
+    /// that action as a call names it (`:post`), for both names Ash generates
+    /// (`settle`, `settle!`).
+    pub interfaces: HashMap<String, (String, String)>,
     /// Names the project calls or `use`s that it does not define.
     pub externals: BTreeSet<String>,
     /// Every dot-prefix of every module: what `within(…)` accepts.
@@ -148,11 +152,25 @@ impl ProjectModel {
         self.fns.clear();
         self.namespaces.clear();
         self.externals.clear();
+        self.interfaces.clear();
         for (fi, f) in self.files.iter().enumerate() {
             for (mi, m) in f.modules.iter().enumerate() {
                 // Two files defining one module: the first, in path order, wins.
                 self.by_module.entry(m.name.clone()).or_insert((fi, mi));
-                self.fns.entry(m.name.clone()).or_insert_with(|| m.functions.iter().map(FnLite::from).collect());
+                if !self.fns.contains_key(&m.name) {
+                    let mut fns: Vec<FnLite> = m.functions.iter().map(FnLite::from).collect();
+                    // A code interface is a function like any other to its
+                    // callers, written by Ash: `name(args…, params \\ %{}, opts \\ [])`
+                    // and an update's record before them — the widest arity
+                    // is its identity, as a default argument's would be.
+                    for i in &m.interface {
+                        for name in [i.name.clone(), format!("{}!", i.name)] {
+                            self.interfaces.insert(format!("{}.{name}", m.name), (i.resource.clone(), format!(":{}", i.action)));
+                            fns.push(FnLite { name, arity: i.args + 3, min_arity: i.args, line: i.line, end: i.line, private: false, size: 1, clauses: 1 });
+                        }
+                    }
+                    self.fns.insert(m.name.clone(), fns);
+                }
                 let parts: Vec<&str> = m.name.split('.').collect();
                 for i in 1..=parts.len() {
                     self.namespaces.insert(parts[..i].join("."));

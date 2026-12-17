@@ -2,6 +2,7 @@
 //! [`Outline`]. Adding a language means adding a module here that produces the
 //! same shape — nothing downstream changes.
 
+mod ash;
 pub mod broadway;
 pub mod elixir;
 pub mod kinds;
@@ -152,6 +153,10 @@ pub struct ModuleInfo {
     /// `@callback name(…) :: …` — what a behaviour asks of its implementers.
     #[serde(skip)]
     pub callbacks: Vec<CallbackDef>,
+    /// `define :settle, action: :settle` — functions Ash generates on this
+    /// module, each running one action of a resource.
+    #[serde(skip)]
+    pub interface: Vec<Interface>,
 }
 
 /// One entry in the module body's macros: an action, a relationship, a `plug`.
@@ -165,6 +170,20 @@ pub struct Place {
     pub key: String,
     pub line: u32,
     pub end: u32,
+}
+
+/// One code interface: `define` under a domain's `resource X do`, or under a
+/// resource's own `code_interface`. Ash writes the function (`name` and
+/// `name!`), so it is read from the `define` — there is no `def` to find.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Interface {
+    pub name: String,
+    /// The resource whose action it runs, full name.
+    pub resource: String,
+    pub action: String,
+    /// `args: [...]` — the arguments it takes before its params and options.
+    pub args: u8,
+    pub line: u32,
 }
 
 /// One `@callback` of a behaviour module.

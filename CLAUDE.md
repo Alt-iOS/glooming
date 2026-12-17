@@ -1823,6 +1823,17 @@ attributes count; typespecs and docs do not. An `alias` written above the
 `depth:` stops there, and `cycles()` leaves macros out: `belongs_to` one way and
 `has_many` back is the data's shape, not calls going round.
 
+**What only Ash knows is read in `parse/ash.rs`**, beside Broadway's file. A
+`define :settle, action: :post` under a domain's `resources › resource Journal`,
+or a resource's own `code_interface`, makes Ash write `settle` and `settle!`:
+they join the module's functions in the model (`ProjectModel.interfaces`), at the
+`define`'s line, so `Ledger.settle!` resolves and a call to it is a caller of
+`Journal`. Their arity is the widest Ash writes — args, params, options — which
+the domain cannot say exactly, since the action's type is not written there.
+AshTypescript's `rpc_action :post_journal, :post` is a call to `Journal`'s
+`:post` — written as the action is, with no arity — and so a caller of every
+code interface that runs `:post`: the frontend reaching what no Elixir calls.
+
 **In a gloom it is a ` ```query ` fence** — the question, never the answer — so a
 gloom is never out of date. `markdownit.ts` renders the fence as a `.gq` mount
 point carrying its source lines; DocPane mounts a `QueryCell` into each after

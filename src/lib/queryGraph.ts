@@ -22,8 +22,9 @@ const KIND_WORD: Record<Ink, string> = { app: "your app", lib: "library", std: "
 /** A function's identity, as nodes and edges are keyed. */
 export const fnId = (module: string, name: string, arity: number) => `${module}.${name}/${arity}`;
 
-/** What a call reaches: `charge/2`, or nothing past the module when a macro only names it. */
-export const targetFn = (t: { fun: string; arity: number }) => (t.fun ? `${t.fun}/${t.arity}` : "");
+/** What a call reaches: `charge/2`; an action, `:read`; or nothing past the module when a macro only names it. */
+export const targetFn = (t: { fun: string; arity: number }) =>
+  t.fun.startsWith(":") ? t.fun : t.fun ? `${t.fun}/${t.arity}` : "";
 
 /** Where a call is written: its function, or the macro outside any function. */
 export const callerOf = (it: { caller: { name: string; arity: number } | null; at: string | null }) =>
